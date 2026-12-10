@@ -285,7 +285,7 @@ const getNextDateForDay = (dayOfWeek) => {
 	return format(addDays(today, daysUntil), "yyyy-MM-dd");
 };
 
-const insertEnrollment = async (scheduleId) => {
+const insertEnrollment = async (scheduleId, attempt = 1) => {
 	try {
 		const response = await fetch(
 			"https://apiappv2.arboxapp.com/api/v2/scheduleUser/insert",
@@ -314,6 +314,13 @@ const insertEnrollment = async (scheduleId) => {
 			: JSON.stringify(raw);
 		return { ok: false, reason };
 	} catch (e) {
+		// Several days enroll in parallel at the exact registration instant, and the Arbox
+		// API sometimes answers that burst with a non-JSON error (caught here as a generic
+		// exception) even though the slot is still free. One quick retry clears it.
+		if (attempt < 2) {
+			await sleep(300);
+			return insertEnrollment(scheduleId, attempt + 1);
+		}
 		return { ok: false, reason: "error" };
 	}
 };
