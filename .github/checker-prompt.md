@@ -14,6 +14,12 @@ priority list in `arbox/data/schedule.js` (strength/power at 08:30, 09:00, 09:30
 a class before 08:30. If a higher-priority slot was full, the user is in a later slot and must be told to
 register manually for the waiting list of the full slot.
 
+## Already done before you started
+A fast no-AI step already ran `node arbox/enroll-now.js 0|2|4` for every day. Its complete output (which slots it tried,
+free counts, errors, what it booked) is in `enroll-now.log` in the working directory - READ IT FIRST and quote the
+relevant lines in your explanation, especially when a day ended up in a lower-priority slot than the first choice
+(say why: full / error / free count at the time). The main enrollment's own log is in step 1 below.
+
 ## Steps
 1. Find the latest main.yml run: `gh run list --workflow main.yml --limit 3 --json databaseId,status,conclusion,createdAt,event`
    and read its log with `gh run view <id> --log` (look at the enrollment output; NEVER print secrets).

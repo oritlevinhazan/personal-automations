@@ -59,9 +59,29 @@ jobs:
         if: steps.gate.outputs.go == 'true' && steps.ran.outputs.skip != 'true'
         with:
           node-version: '18'
-      - name: Install
+      - name: Install project dependencies
         if: steps.gate.outputs.go == 'true' && steps.ran.outputs.skip != 'true'
-        run: npm install && npm install -g @anthropic-ai/claude-code
+        run: npm install
+
+      # FAST PATH (no AI, runs seconds after the enrollment finishes): book any day that has no booking yet,
+      # using the normal priority list. Safe to re-run: enrollDay skips days that are already booked.
+      # Its full output is kept in enroll-now.log (printed here and read by the agent below).
+      - name: Fast re-enroll of missing days
+        if: steps.gate.outputs.go == 'true' && steps.ran.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          ARBOX_USER_EMAIL: ${{ secrets.ARBOX_USER_EMAIL }}
+          ARBOX_USER_PASSWORD: ${{ secrets.ARBOX_USER_PASSWORD }}
+        run: |
+          : > enroll-now.log
+          for d in 0 2 4; do
+            echo "=== enroll-now.js day $d @ $(date -u +%T)Z ===" | tee -a enroll-now.log
+            node arbox/enroll-now.js $d 2>&1 | tee -a enroll-now.log
+          done
+
+      - name: Install Claude Code
+        if: steps.gate.outputs.go == 'true' && steps.ran.outputs.skip != 'true'
+        run: npm install -g @anthropic-ai/claude-code
 
       - name: Run checker agent
         if: steps.gate.outputs.go == 'true' && steps.ran.outputs.skip != 'true'
