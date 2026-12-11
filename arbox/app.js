@@ -54,6 +54,23 @@ const outcomes = {};
 const apply = (results) => results.forEach((r) => (outcomes[r.day] = r));
 apply(await Promise.all(DAYS.map((d) => enrollDay(d, { dryRun: DRY_RUN, pollUntil }))));
 
+// Immediate fast retry: a day that ended without a booking AND had failed booking attempts (API errors / lost races,
+// not just "full") is re-run right away, within seconds. enrollDay re-reads the live schedule and skips days that
+// are already booked, so this can't double-book. Failures from earlier rounds are kept for the final message.
+const FAST_RETRY_ROUNDS = 3;
+const FAST_RETRY_DELAY_MS = 500;
+for (let round = 1; round <= FAST_RETRY_ROUNDS && !DRY_RUN; round++) {
+    const failedDays = DAYS.filter((d) => outcomes[d].status !== "enrolled" && outcomes[d].status !== "notPublished" && outcomes[d].failures.length > 0);
+    if (failedDays.length === 0) break;
+    console.log(`Fast retry ${round}/${FAST_RETRY_ROUNDS} for days: ${failedDays.map((d) => DAY_NAMES[d]).join(", ")}`);
+    await wait(FAST_RETRY_DELAY_MS);
+    const results = await Promise.all(failedDays.map((d) => enrollDay(d, { dryRun: DRY_RUN, pollUntil: 0 })));
+    results.forEach((r) => {
+        r.failures = [...outcomes[r.day].failures, ...r.failures];
+        outcomes[r.day] = r;
+    });
+}
+
 // Retry only days whose schedule still wasn't published
 for (const retryTime of RETRY_TIMES) {
     const pending = DAYS.filter((d) => outcomes[d].status === "notPublished");
