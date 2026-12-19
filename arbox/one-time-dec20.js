@@ -15,7 +15,6 @@ const BASE_URL = "https://apiappv2.arboxapp.com/api/v2";
 const DATE = "2026-12-20";
 const DAY_LABEL = "ראשון 20.12";
 const PRIORITY = ["09:00", "10:00", "17:00", "18:00", "19:00"];
-const FINAL = process.env.FINAL === "true";
 const TZ_OFFSET = "+02:00"; // Israel winter time
 
 const login = async () => {
@@ -56,6 +55,7 @@ const findClass = (schedule, time) =>
                 cls.box_categories?.name?.toLowerCase().includes("power"))
     ) || null;
 
+const FINAL = process.env.FINAL === "true";
 const isEnrolled = (cls) => cls?.schedule_user?.some(u => u.membership_user_fk === MEMBERSHIP_ID);
 const isOpen = (time) => Date.now() >= Date.parse(`${DATE}T${time}:00${TZ_OFFSET}`) - 12 * 3600 * 1000;
 const log = [];
