@@ -55,7 +55,7 @@ const findClass = (schedule, time) =>
                 cls.box_categories?.name?.toLowerCase().includes("power"))
     ) || null;
 
-const FINAL = process.env.FINAL === "true";
+const FINAL = process.env.FINAL === "true" || Date.now() >= Date.parse(`${DATE}T18:25:00${TZ_OFFSET}`);
 const isEnrolled = (cls) => cls?.schedule_user?.some(u => u.membership_user_fk === MEMBERSHIP_ID);
 const isOpen = (time) => Date.now() >= Date.parse(`${DATE}T${time}:00${TZ_OFFSET}`) - 12 * 3600 * 1000;
 const log = [];
