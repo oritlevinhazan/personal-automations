@@ -58,6 +58,9 @@ const findClass = (schedule, time) =>
 
 const isEnrolled = (cls) => cls?.schedule_user?.some(u => u.membership_user_fk === MEMBERSHIP_ID);
 const isOpen = (time) => Date.now() >= Date.parse(`${DATE}T${time}:00${TZ_OFFSET}`) - 12 * 3600 * 1000;
+const log = [];
+const note = (line) => { console.log(line); log.push(line); };
+const nowLabel = () => new Date().toLocaleTimeString("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" });
 const notify = async (title, msg) => {
     if (!DRY_RUN && ALERTZY_KEY) await sendPushNotification(ALERTZY_KEY, title, msg);
 };
@@ -83,31 +86,35 @@ const schedule = await getSchedule(token, refreshToken);
 // Already enrolled in any priority slot? Then stop silently (hourly job keeps firing).
 for (const time of PRIORITY) {
     if (isEnrolled(findClass(schedule, time))) {
-        console.log(`Already enrolled at ${time} — nothing to do.`);
+        note(`Already enrolled at ${time} — nothing to do.`);
+        await notify(`ℹ️ ריצה ${nowLabel()}`, `כבר רשומה ל-${time} (${DAY_LABEL}) — אין מה לעשות`);
         process.exit(0);
     }
 }
 
 for (const time of PRIORITY) {
     const cls = findClass(schedule, time);
-    if (!cls) { console.log(`${time}: no strength/power class found`); continue; }
-    if (!isOpen(time)) { console.log(`${time}: registration not open yet`); continue; }
-    if (cls.free <= 0) { console.log(`${time}: full`); continue; }
+    if (!cls) { note(`${time}: לא נמצא שיעור`); continue; }
+    if (!isOpen(time)) { note(`${time}: ההרשמה עדיין לא נפתחה`); continue; }
+    if (cls.free <= 0) { note(`${time}: מלא`); continue; }
 
     const label = `${cls.box_categories.name} ${time} (${DAY_LABEL})`;
     const result = await enroll(cls, token, refreshToken);
     if (result.ok) {
         console.log(`Enrolled! ${label}`);
-        await notify("✅ נרשמת!", `✅ ${label}`);
+        await notify("✅ נרשמת!", `✅ ${label}\n${log.join("\n")}`.trim());
         process.exit(0);
     }
     const rawReason = result.data?.error?.messageToUser || result.data?.message;
     const reason = Array.isArray(rawReason)
         ? rawReason[0]?.message || JSON.stringify(rawReason[0])
         : typeof rawReason === "string" ? rawReason : JSON.stringify(rawReason);
-    console.log(`${time}: enrollment failed: ${reason}`);
+    note(`${time}: הרישום נכשל — ${reason}`);
 }
 
 console.log("No spot this run.");
-if (FINAL) await notify("⏳ לא נמצא מקום", `לא נמצא מקום באף שעה (${PRIORITY.join(", ")}) — ${DAY_LABEL}`);
+await notify(
+    FINAL ? "⏳ ריצה אחרונה — לא נמצא מקום" : `⏳ ריצה ${nowLabel()} — עדיין לא נרשמת`,
+    `${DAY_LABEL}\n${log.join("\n")}`
+);
 process.exit(0);
